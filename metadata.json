@@ -1,0 +1,7 @@
+{
+  "name": "AlArab Super Agent",
+  "description": "A powerful, AI-driven command center simulating the AlArab Super Power Agent. Features a virtual terminal, file system management, and intelligent task execution using the Gemini API.",
+  "requestFramePermissions": [
+    "microphone"
+  ]
+}
