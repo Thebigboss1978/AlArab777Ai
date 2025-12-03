@@ -4,7 +4,7 @@ import Terminal from './components/Terminal';
 import ChatInterface from './components/ChatInterface';
 import { AgentService, Attachment } from './services/geminiService';
 import { VirtualFileSystem } from './services/virtualFileSystem';
-import { HardDrive, Activity, Shield, Wifi, Globe, Server, Settings2, Download } from 'lucide-react';
+import { HardDrive, Activity, Shield, Wifi, Globe, Server, Settings2, Download, X, Save } from 'lucide-react';
 
 // Instantiate VFS globally
 const vfs = new VirtualFileSystem();
@@ -21,12 +21,17 @@ function App() {
   const [status, setStatus] = useState<AgentStatus>(AgentStatus.IDLE);
   const [provider, setProvider] = useState<AIProvider>('online');
   const [agentService, setAgentService] = useState<AgentService | null>(null);
+  
+  // Settings State
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [localEndpoint, setLocalEndpoint] = useState('http://localhost:11434');
 
   // Initialize Agent Service
   useEffect(() => {
     const svc = new AgentService({
       vfs: vfs,
       provider: 'online',
+      localEndpoint: localEndpoint,
       onLog: (log) => {
         const newLog = {
             ...log,
@@ -40,12 +45,19 @@ function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Update Endpoint when settings change
+  useEffect(() => {
+    if (agentService) {
+        agentService.setLocalEndpoint(localEndpoint);
+    }
+  }, [localEndpoint, agentService]);
+
   // Update provider when UI toggles
   useEffect(() => {
     if (agentService) {
         agentService.setProvider(provider);
         const logMsg = provider === 'local' 
-            ? 'Switched to LOCAL AI (Ollama). Ensure localhost:11434 is reachable.'
+            ? `Switched to LOCAL AI. Uplink: ${localEndpoint}`
             : 'Switched to ONLINE AI (Gemini Cloud).';
             
         setLogs(prev => [...prev, {
@@ -182,7 +194,9 @@ function App() {
              <div className="bg-dark-900 border border-gray-800 rounded-lg p-4 font-mono text-xs text-gray-400 flex flex-col gap-3">
                 <div className="flex justify-between items-start border-b border-gray-800 pb-2">
                     <span className="font-bold text-gray-500">SYSTEM_DIAGNOSTICS</span>
-                    <Settings2 size={14} className="text-gray-600"/>
+                    <button onClick={() => setIsSettingsOpen(true)} className="text-gray-500 hover:text-gold-500 transition-colors">
+                        <Settings2 size={16}/>
+                    </button>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                     <div>
@@ -204,6 +218,54 @@ function App() {
              </div>
           </div>
         </main>
+        
+        {/* Settings Modal */}
+        {isSettingsOpen && (
+            <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                <div className="bg-dark-900 border border-gold-500/30 rounded-xl w-full max-w-md shadow-2xl animate-fade-in relative">
+                    <button 
+                        onClick={() => setIsSettingsOpen(false)}
+                        className="absolute top-4 right-4 text-gray-500 hover:text-red-500"
+                    >
+                        <X size={20} />
+                    </button>
+                    
+                    <div className="p-6">
+                        <div className="flex items-center gap-3 text-gold-500 mb-6">
+                            <Settings2 size={24} />
+                            <h2 className="text-xl font-bold font-sans">System Configuration</h2>
+                        </div>
+                        
+                        <div className="space-y-4">
+                            <div>
+                                <label className="block text-xs font-mono text-gray-500 mb-2">LOCAL AI ENDPOINT (OLLAMA)</label>
+                                <input 
+                                    type="text" 
+                                    value={localEndpoint}
+                                    onChange={(e) => setLocalEndpoint(e.target.value)}
+                                    placeholder="http://localhost:11434"
+                                    className="w-full bg-black/50 border border-gray-700 rounded-lg p-3 text-sm text-gray-200 focus:border-gold-500/50 focus:outline-none font-mono"
+                                />
+                                <p className="text-[10px] text-gray-600 mt-2 leading-relaxed">
+                                    If you are using Vercel (HTTPS), you cannot connect to localhost (HTTP) directly due to browser security.
+                                </p>
+                                <div className="mt-2 p-2 bg-yellow-500/10 border border-yellow-500/20 rounded text-[10px] text-yellow-500/80">
+                                    <strong>TIP:</strong> Use <code>ngrok http 11434</code> and paste the HTTPS URL here to bridge the connection.
+                                </div>
+                            </div>
+                        </div>
+
+                        <button 
+                            onClick={() => setIsSettingsOpen(false)}
+                            className="mt-6 w-full bg-gold-600 hover:bg-gold-500 text-black font-bold py-3 rounded-lg flex items-center justify-center gap-2 transition-colors"
+                        >
+                            <Save size={18} />
+                            SAVE CONFIGURATION
+                        </button>
+                    </div>
+                </div>
+            </div>
+        )}
       </div>
     </div>
   );

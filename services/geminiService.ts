@@ -89,6 +89,10 @@ export class AgentService {
   public setProvider(provider: AIProvider) {
     this.provider = provider;
   }
+  
+  public setLocalEndpoint(url: string) {
+    this.localEndpoint = url.replace(/\/$/, ""); // Remove trailing slash
+  }
 
   private getSystemPrompt() {
     return `You are "AlArab Super Agent" (وكيل العرّاب).
@@ -125,7 +129,7 @@ export class AgentService {
   // --- Local AI Logic (Ollama) ---
   private async sendToLocalAI(message: string): Promise<string> {
     try {
-      this.onLog({ command: 'CONNECT', output: `Handshake -> Local AI (${this.localEndpoint})...`, status: 'info' });
+      this.onLog({ command: 'CONNECT', output: `Handshake -> ${this.localEndpoint}...`, status: 'info' });
       
       const response = await fetch(`${this.localEndpoint}/api/generate`, {
         method: 'POST',
@@ -137,14 +141,20 @@ export class AgentService {
         })
       });
 
-      if (!response.ok) throw new Error("Local AI unreachable");
+      if (!response.ok) throw new Error(`HTTP Error: ${response.status}`);
       
       const data = await response.json();
       return data.response;
 
-    } catch (error) {
-      this.onLog({ command: 'ERROR', output: `Local AI Unreachable. Check connection.`, status: 'error' });
-      return `⚠️ **Local AI Error**\nEnsure Ollama is running: \`OLLAMA_ORIGINS="*" ollama serve\``;
+    } catch (error: any) {
+      this.onLog({ command: 'ERROR', output: `Connection Failed: ${error.message}`, status: 'error' });
+      
+      // Detailed error for mixed content issues
+      if (error.message.includes('Failed to fetch') && window.location.protocol === 'https:') {
+         return `⚠️ **Secure Connection Error (Mixed Content)**\n\nYou are on HTTPS (Vercel) trying to reach HTTP (Localhost).\n\n**Solution:**\n1. Use **Ngrok** to create a secure tunnel: \`ngrok http 11434\`\n2. Copy the https URL from ngrok.\n3. Paste it in the Settings (Gear Icon) as the Local Endpoint.`;
+      }
+
+      return `⚠️ **Local AI Error**\nEnsure Ollama is running: \`OLLAMA_ORIGINS="*" ollama serve\`\nTarget: ${this.localEndpoint}`;
     }
   }
 
